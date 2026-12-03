@@ -1,6 +1,5 @@
 import React, { lazy, Suspense } from "react";
-import { createBrowserRouter } from "react-router";
-import { Navigate } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router";
 import { Loader as LoaderIcon, Loader2 } from "lucide-react";
 import { Layout } from "./Layout";
 import { supabase } from "@/lib/supabase";
@@ -27,8 +26,8 @@ const AdminPage = lazy(() =>
   import("./pages/Admin").then((m) => ({ default: m.AdminPage })),
 );
 
-function withSuspense<T extends React.ComponentType<object>>(Comp: T) {
-  return (props: React.ComponentProps<T>) => (
+function withSuspense<P extends object>(Comp: React.ComponentType<P>) {
+  return (props: P) => (
     <Suspense
       fallback={
         <div className="flex items-center justify-center p-8">

@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import logger from "@/lib/logger";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -64,5 +65,5 @@ export const signOut = () => supabase.auth.signOut();
 export const getSession = () => supabase.auth.getSession();
 
 export const onAuthStateChange = (
-  callback: Parameters<typeof supabase.auth.onAuthStateChange>[0],
+  callback: (event: AuthChangeEvent, session: Session | null) => void,
 ) => supabase.auth.onAuthStateChange(callback);

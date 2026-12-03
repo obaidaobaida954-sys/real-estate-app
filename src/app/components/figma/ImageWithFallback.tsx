@@ -27,8 +27,9 @@ export function ImageWithFallback(
 
   const effectiveAlt = alt ?? "";
   const effectiveLoading = loading ?? "lazy";
+  const hasNoSource = !optimizedSrc && !src;
 
-  return didError ? (
+  return didError || hasNoSource ? (
     <div
       className={`inline-block bg-gray-100 text-center align-middle ${className ?? ""}`}
       style={style}

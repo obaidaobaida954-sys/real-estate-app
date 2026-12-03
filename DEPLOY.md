@@ -13,7 +13,6 @@ npm install
 2. Provide environment variables in `.env` (see `.env.example` if present). Important vars:
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
-- `VITE_ADMIN_PASSWORD` (for local admin access; prefer using auth + profiles in production)
 
 3. Build production bundle:
 

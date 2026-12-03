@@ -8,7 +8,6 @@ export type SortType = "price" | "area" | "date" | null;
 export type SortDir = "asc" | "desc";
 
 const DEFAULT_PRICE_MAX = 10000000;
-const PAGE_SIZE = 6;
 
 export function usePropertyFilters(properties: Property[], lang: Language) {
   const [search, setSearch] = useState("");
@@ -66,13 +65,6 @@ export function usePropertyFilters(properties: Property[], lang: Language) {
     return list;
   }, [properties, search, typeFilter, catFilter, priceRange, sortType, sortDir, lang]);
 
-  const visibleProperties = useMemo(
-    () => filteredProperties.slice(0, page * PAGE_SIZE),
-    [filteredProperties, page],
-  );
-
-  const hasMore = visibleProperties.length < filteredProperties.length;
-
   const handleSort = (type: SortType) => {
     if (sortType === type) {
       setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
@@ -104,10 +96,8 @@ export function usePropertyFilters(properties: Property[], lang: Language) {
     sortType,
     sortDir,
     filteredProperties,
-    visibleProperties,
     page,
     setPage,
-    hasMore,
     handleSort,
     resetAllFilters,
   };

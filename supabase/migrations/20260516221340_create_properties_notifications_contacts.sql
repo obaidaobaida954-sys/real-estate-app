@@ -148,9 +148,11 @@ CREATE POLICY "Service role can update contact_info"
   WITH CHECK (true);
 
 -- Insert default contact_info record
-INSERT INTO contact_info (whatsapp, phone, email) 
-VALUES ('+963123456789', '+963123456789', 'info@aqari.sy')
-ON CONFLICT DO NOTHING;
+INSERT INTO contact_info (whatsapp, phone, email)
+SELECT '+963123456789', '+963123456789', 'info@aqari.sy'
+WHERE NOT EXISTS (
+  SELECT 1 FROM contact_info
+);
 
 -- Create indexes for frequently queried columns
 CREATE INDEX IF NOT EXISTS properties_type_category_idx ON properties(type, category);

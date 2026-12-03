@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router";
 import { BottomNav } from "./components/BottomNav";
 import { AnimatePresence } from "motion/react";

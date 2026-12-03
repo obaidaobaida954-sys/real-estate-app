@@ -20,6 +20,9 @@ export default defineConfig({
     figmaAssetResolver(),
     react(),
   ],
+  server: {
+    host: "127.0.0.1",
+  },
   resolve: {
     alias: {
       // Alias @ to the src directory

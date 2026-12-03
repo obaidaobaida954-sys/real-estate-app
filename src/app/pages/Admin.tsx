@@ -16,13 +16,14 @@ import {
   getSession,
   onAuthStateChange,
 } from "@/lib/supabase";
-import { validateProperty } from "@/lib/validators";
+import { normalizePhoneDigits, validateProperty } from "@/lib/validators";
 import { useAppContext } from "../context/AppContext";
 import { toast } from "sonner";
 import logger from "@/lib/logger";
+import type { TranslationKey } from "../i18n";
 import { motion, AnimatePresence } from "motion/react";
+import { useNavigate } from "react-router";
 
-type PropertyFormData = Omit<Property, "id" | "created_at" | "is_favorite">;
 
 interface FormState {
   title_ar: string;
@@ -67,6 +68,17 @@ const emptyProperty = (): FormState => ({
   lat: undefined,
   lng: undefined,
 });
+
+const buildSubmitPayload = (data: FormState): FormState => {
+  const pickEn = (en: string, ar: string) => (en.trim() !== "" ? en : ar);
+  return {
+    ...data,
+    title_en: pickEn(data.title_en, data.title_ar),
+    location_en: pickEn(data.location_en, data.location_ar),
+    agent_name_en: pickEn(data.agent_name_en, data.agent_name_ar),
+    phone: normalizePhoneDigits(data.phone),
+  };
+};
 
 interface PropertyFormProps {
   data: FormState;
@@ -441,6 +453,7 @@ type AdminTab = "add" | "list" | "stats" | "notifications";
 export function AdminPage() {
   const { t, formatPrice, lang, refreshProperties, refreshNotifications } =
     useAppContext();
+  const navigate = useNavigate();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -448,6 +461,8 @@ export function AdminPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>("add");
   const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [formData, setFormData] = useState<FormState>(emptyProperty());
   const [editingProperty, setEditingProperty] = useState<Property | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
@@ -459,10 +474,12 @@ export function AdminPage() {
   const [notificationTitle, setNotificationTitle] = useState("");
   const [notificationMessage, setNotificationMessage] = useState("");
   const editFormRef = useRef<HTMLDivElement>(null);
-  const [page, setPage] = useState(2);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const limit = 20;
+  const totalPages = Math.max(1, Math.ceil(totalCount / limit));
 
-  const handleApiError = (err: unknown, userFacingKey: string) => {
+  const handleApiError = (err: unknown, userFacingKey: TranslationKey) => {
     console.error("FULL ADMIN ERROR:");
     logger.error("Admin API error", err);
     toast.error(t(userFacingKey));
@@ -536,20 +553,23 @@ export function AdminPage() {
     try {
       const from = (page - 1) * limit;
       const to = from + limit - 1;
-      const { data, error } = await supabase
+      const { data, error, count } = await supabase
         .from("properties")
-        .select("*")
+        .select("*", { count: "exact" })
         .range(from, to)
         .order("created_at", { ascending: false });
       if (error) throw error;
       setProperties(data || []);
+      setTotalCount(
+        typeof count === "number" ? count : from + (data?.length ?? 0),
+      );
     } catch (err) {
       logger.error("Failed to load properties", err);
       toast.error(t("admin_err_load_properties"));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, page]);
 
   const loadAdminNotifications = useCallback(async () => {
     setNotificationsLoading(true);
@@ -685,42 +705,67 @@ export function AdminPage() {
   };
 
   const handleLogout = async () => {
-    await signOut();
+    if (loggingOut) return;
+    setLoggingOut(true);
+
+    const { error } = await signOut();
+    if (error) {
+      // Fall back to a local sign-out so a failed global logout cannot strand the user
+      const { error: localError } = await supabase.auth.signOut({
+        scope: "local",
+      });
+      if (localError) {
+        handleApiError(localError, "admin_err_operation");
+        setLoggingOut(false);
+        return;
+      }
+    }
+
     setIsAuthenticated(false);
     setEmail("");
     setPassword("");
     toast.info(t("admin_logged_out"));
+    navigate("/auth", { replace: true });
   };
 
   const handleSubmit = async () => {
-    const validation = validateProperty(formData);
+    const payload = buildSubmitPayload(formData);
+    const validation = validateProperty(payload);
     if (!validation.valid) {
-      toast.error(validation.errors[0]?.message || t("admin_err_validation"));
+      const messages = validation.errors.map((error) => error.message);
+      if (messages.length === 1) {
+        toast.error(messages[0] || t("admin_err_validation"));
+      } else {
+        toast.error(t("admin_err_validation"), {
+          description: messages.join(" • "),
+        });
+      }
       return;
     }
 
-    setLoading(true);
+    setSubmitting(true);
     try {
       if (editingProperty) {
         const { error } = await supabase
           .from("properties")
-          .update(formData)
+          .update(payload)
           .eq("id", editingProperty.id);
         if (error) throw error;
         toast.success(t("admin_success_updated"));
         setEditingProperty(null);
       } else {
-        const { error } = await supabase.from("properties").insert([formData]);
+        const { error } = await supabase.from("properties").insert([payload]);
         if (error) throw error;
         toast.success(t("admin_success_added"));
+        setPage(1);
       }
-      setFormData(emptyProperty());
       await loadProperties();
       await refreshProperties();
+      setFormData(emptyProperty());
     } catch (err: unknown) {
       handleApiError(err, "admin_err_operation");
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
@@ -730,6 +775,9 @@ export function AdminPage() {
       if (error) throw error;
       toast.success(t("admin_success_deleted_property"));
       setPendingDeleteId(null);
+      if (properties.length <= 1 && page > 1) {
+        setPage(page - 1);
+      }
       await loadProperties();
       await refreshProperties();
     } catch (err) {
@@ -856,8 +904,10 @@ export function AdminPage() {
             {t("admin_title")}
           </h1>
           <button
+            type="button"
+            disabled={loggingOut}
             onClick={handleLogout}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-500/10 text-red-500 font-bold hover:bg-red-500/20 transition-colors"
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-500/10 text-red-500 font-bold hover:bg-red-500/20 transition-colors disabled:opacity-50"
           >
             <LogOut className="w-4 h-4" />
             {t("admin_logout")}
@@ -949,7 +999,7 @@ export function AdminPage() {
                 onSubmit={handleSubmit}
                 onCancel={() => setEditingProperty(null)}
                 isEditing={!!editingProperty}
-                isLoading={loading}
+                isLoading={submitting}
               />
             </motion.div>
           )}
@@ -961,44 +1011,44 @@ export function AdminPage() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
             >
+              {editingProperty && (
+                <div
+                  ref={editFormRef}
+                  className="mb-6 rounded-2xl border border-amber-500/30 bg-surface-1 p-5 shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-3 mb-4">
+                    <div>
+                      <p className="text-amber-500 font-semibold">
+                        {t("admin_edit_property")}
+                      </p>
+                      <p className="text-text-muted text-sm">
+                        {t("admin_edit_hint")}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingProperty(null)}
+                      className="px-4 py-2 rounded-xl bg-surface-2 border border-border-subtle text-text-main hover:bg-surface-3 transition-colors"
+                    >
+                      ✕ {t("admin_cancel")}
+                    </button>
+                  </div>
+                  <PropertyForm
+                    data={formData}
+                    onChange={setFormData}
+                    onSubmit={handleSubmit}
+                    onCancel={() => setEditingProperty(null)}
+                    isEditing={true}
+                    isLoading={submitting}
+                  />
+                </div>
+              )}
               {loading ? (
                 <div className="flex justify-center py-20">
                   <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {editingProperty && (
-                    <div
-                      ref={editFormRef}
-                      className="mb-6 rounded-2xl border border-amber-500/30 bg-surface-1 p-5 shadow-sm"
-                    >
-                      <div className="flex items-center justify-between gap-3 mb-4">
-                        <div>
-                          <p className="text-amber-500 font-semibold">
-                            {t("admin_edit_property")}
-                          </p>
-                          <p className="text-text-muted text-sm">
-                            {t("admin_edit_hint")}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setEditingProperty(null)}
-                          className="px-4 py-2 rounded-xl bg-surface-2 border border-border-subtle text-text-main hover:bg-surface-3 transition-colors"
-                        >
-                          ✕ {t("admin_cancel")}
-                        </button>
-                      </div>
-                      <PropertyForm
-                        data={formData}
-                        onChange={setFormData}
-                        onSubmit={handleSubmit}
-                        onCancel={() => setEditingProperty(null)}
-                        isEditing={true}
-                        isLoading={loading}
-                      />
-                    </div>
-                  )}
                   {properties.map((prop) => (
                     <motion.div
                       key={prop.id}
@@ -1064,6 +1114,31 @@ export function AdminPage() {
                       </div>
                     </motion.div>
                   ))}
+                  {totalCount > limit && (
+                    <div className="flex items-center justify-between gap-3 pt-4">
+                      <button
+                        type="button"
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        disabled={page <= 1}
+                        className="px-3 py-1.5 rounded-lg bg-surface-2 border border-border-subtle text-text-main text-xs font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        {t("admin_prev_page")}
+                      </button>
+                      <span className="text-xs text-text-muted">
+                        {t("admin_page_info")
+                          .replace("{page}", String(page))
+                          .replace("{total}", String(totalPages))}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={page >= totalPages}
+                        className="px-3 py-1.5 rounded-lg bg-surface-2 border border-border-subtle text-text-main text-xs font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        {t("admin_next_page")}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </motion.div>

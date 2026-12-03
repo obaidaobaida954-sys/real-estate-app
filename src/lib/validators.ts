@@ -15,26 +15,45 @@ export interface ValidationResult {
 }
 
 /**
- * Check if string is a valid URL
+ * Check if a string is a valid http(s) URL
  */
 export const isValidUrl = (url: string): boolean => {
   if (!url || typeof url !== "string") return false;
   try {
-    new URL(url);
-    return true;
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
   } catch {
     return false;
   }
 };
 
+const ARABIC_INDIC_ZERO = 0x0660;
+const EXTENDED_ARABIC_INDIC_ZERO = 0x06f0;
+const ASCII_ZERO = 0x0030;
+
 /**
- * Check if string is a valid phone number (basic validation)
+ * Normalize Arabic-Indic (٠-٩) and Extended Arabic-Indic (۰-۹) digits to ASCII (0-9)
+ */
+export const normalizePhoneDigits = (input: string): string => {
+  if (typeof input !== "string") return "";
+  return input.replace(/[٠-٩۰-۹]/g, (char) => {
+    const code = char.charCodeAt(0);
+    const zero =
+      code >= EXTENDED_ARABIC_INDIC_ZERO
+        ? EXTENDED_ARABIC_INDIC_ZERO
+        : ARABIC_INDIC_ZERO;
+    return String.fromCharCode(code - zero + ASCII_ZERO);
+  });
+};
+
+/**
+ * Check if a string is a valid phone number (basic validation)
  */
 export const isValidPhone = (phone: string): boolean => {
   if (!phone || typeof phone !== "string") return false;
   // قبول أرقام بصيغ مختلفة
   const phoneRegex = /^[\d\s\-+()]{7,20}$/;
-  return phoneRegex.test(phone);
+  return phoneRegex.test(normalizePhoneDigits(phone));
 };
 
 /**
@@ -132,7 +151,7 @@ export const validateProperty = (
   }
 
   // Validate price
-  if (!isValidPrice(property.price)) {
+  if (!isValidPrice(property.price ?? 0)) {
     errors.push({
       field: "price",
       message: "السعر يجب أن يكون أكبر من 0",
@@ -212,12 +231,12 @@ export const validateProperty = (
   }
 
   // Validate image_url
-  //if (!isValidUrl(property.image_url || "")) {
-   // errors.push({
-    //  field: "image_url",
-    //  message: "رابط الصورة غير صحيح",
-//});
- // }
+  if (property.image_url && !isValidUrl(property.image_url)) {
+    errors.push({
+      field: "image_url",
+      message: "رابط الصورة غير صحيح",
+    });
+  }
 
   const descAr = sanitizeString(property.description_ar || "");
   if (descAr && descAr.length > 500) {

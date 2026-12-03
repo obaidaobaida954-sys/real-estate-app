@@ -1,4 +1,3 @@
-import React from "react";
 import { NavLink } from "react-router";
 import { House, Heart, MessageCircle, Settings } from "lucide-react";
 import { useAppContext } from "../context/AppContext";
@@ -12,7 +11,7 @@ export function BottomNav() {
     { to: "/saved", icon: Heart, label: "nav_saved" },
     { to: "/contact", icon: MessageCircle, label: "nav_contact" },
     { to: "/settings", icon: Settings, label: "nav_settings" },
-  ];
+  ] as const;
 
   return (
     <div

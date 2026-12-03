@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   Search,
   Map,
@@ -8,7 +8,6 @@ import {
   TreePine,
   ChevronDown,
   ChevronUp,
-  Loader as Loader2,
 } from "lucide-react";
 import { useAppContext } from "../context/AppContext";
 import { PropertyCard } from "../components/PropertyCard";
@@ -28,7 +27,7 @@ const categories = [
   { id: "apartment", icon: Building2, label: "cat_apartments" },
   { id: "commercial", icon: Store, label: "cat_commercial" },
   { id: "land", icon: TreePine, label: "cat_land" },
-];
+] as const;
 
 const categoryTitleKeys = {
   house: "title_cat_house",
@@ -45,7 +44,6 @@ export function HomePage() {
     lang,
     favorites,
     toggleFavorite,
-    loadMoreProperties,
     formatPrice,
   } = useAppContext();
 
@@ -63,10 +61,8 @@ export function HomePage() {
     sortType,
     sortDir,
     filteredProperties,
-    visibleProperties,
     page,
     setPage,
-    hasMore,
     handleSort,
     resetAllFilters,
   } = usePropertyFilters(properties, lang);
@@ -112,10 +108,10 @@ export function HomePage() {
   const paginatedProperties = filteredProperties.slice((page - 1) * 6, page * 6);
 
   const getDynamicTitle = () => {
-    if (typeFilter === "all" && catFilter === "all")
-      return t("title_all_properties");
-    if (typeFilter !== "all" && catFilter === "all")
+    if (catFilter === "all") {
+      if (typeFilter === "all") return t("title_all_properties");
       return typeFilter === "sale" ? t("title_sale") : t("title_rent");
+    }
     return t(categoryTitleKeys[catFilter]);
   };
 
@@ -181,7 +177,7 @@ export function HomePage() {
           transition={{ delay: 0.4 }}
           className="flex gap-2 mb-4 bg-surface-1 p-1 rounded-2xl border border-border-subtle shadow-sm"
         >
-          {["all", "sale", "rent"].map((type) => {
+          {(["all", "sale", "rent"] as const).map((type) => {
             const isActive = typeFilter === type;
             return (
               <button

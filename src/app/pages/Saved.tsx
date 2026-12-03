@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { ChevronRight, HeartCrack } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useAppContext } from "../context/AppContext";
@@ -17,6 +17,7 @@ export function SavedPage() {
     isLoggedIn,
     toggleFavorite,
     formatPrice,
+    loading,
   } = useAppContext();
 
   const navigate = useNavigate();
@@ -27,7 +28,7 @@ export function SavedPage() {
   const savedProperties = properties.filter((p) => favorites.has(p.id));
 
   return (
-    <AnimatedPage className="pt-2">
+    <AnimatedPage className="pt-2 pb-28">
       <header className="glass sticky top-0 z-40 border-b border-border-subtle backdrop-blur-xl">
         <div className="flex items-center gap-4 px-5 py-4">
           <button
@@ -47,7 +48,7 @@ export function SavedPage() {
       </header>
 
       <main className="flex-1 px-5 pt-6 overflow-y-auto w-full">
-        {isLoggedIn === false && (
+        {!loading && isLoggedIn === false && (
           <div className="flex flex-col items-center justify-center py-32 text-center">
             <p className="text-text-main text-lg font-bold mb-4">
               {t("must_login_to_view_saved")}
@@ -63,7 +64,7 @@ export function SavedPage() {
           </div>
         )}
 
-        {isLoggedIn !== false && (
+        {!loading && isLoggedIn !== false && (
           <AnimatePresence mode="popLayout">
             {savedProperties.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

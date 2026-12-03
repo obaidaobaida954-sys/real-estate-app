@@ -77,7 +77,15 @@ function PropertyCardInner({
               {labels.badge}
             </span>
             {showContactButton && (
-              <button className="bg-blue-500 text-white px-3 py-1 rounded">Contact</button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onClick();
+                }}
+                className="bg-blue-500 text-white px-3 py-1 rounded"
+              >
+                Contact
+              </button>
             )}
           </motion.div>
 

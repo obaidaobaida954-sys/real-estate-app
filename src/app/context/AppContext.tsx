@@ -1,4 +1,4 @@
-import React, {
+import {
   createContext,
   useContext,
   useState,
@@ -173,7 +173,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [lang],
   );
 
-  const refreshProperties = useCallback(async (page = 1, perPage = 12, append = false) => {
+  const refreshProperties = useCallback(async (page = 1, perPage = 1000, append = false) => {
     setLoading(true);
     const start = (page - 1) * perPage;
     const end = start + perPage - 1;
@@ -250,8 +250,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setNotifications(mapped.slice(0, 20));
     } catch (err) {
       logger.error("refreshNotifications failed", err);
+      toast.error(t("notifications_load_error"));
     }
-  }, [setNotifications]);
+  }, [setNotifications, t]);
 
   const addNotification = (title: string, message: string) => {
     const nextNotification: AppNotification = {

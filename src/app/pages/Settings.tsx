@@ -1,4 +1,3 @@
-import React from "react";
 import { useNavigate } from "react-router";
 import {
   Info,
@@ -13,7 +12,14 @@ import { useAppContext } from "../context/AppContext";
 import { toast } from "sonner";
 import { motion } from "motion/react";
 import { AnimatedPage } from "../components/AnimatedPage";
-import { signOut } from "@/lib/supabase";
+import { signOut, supabase } from "@/lib/supabase";
+
+const AQARI_STORAGE_PREFIX = "aqari_";
+const AQARI_STORAGE_KEYS = [
+  "properties_cache",
+  "contact_cache",
+  "readNotifications",
+];
 
 export function SettingsPage() {
   const {
@@ -57,14 +63,23 @@ export function SettingsPage() {
   };
 
   const handleLogout = async () => {
-    await signOut();
+    const { error } = await signOut();
+    if (error) {
+      const { error: localError } = await supabase.auth.signOut({
+        scope: "local",
+      });
+      if (localError) {
+        toast.error(t("admin_err_operation"));
+        return;
+      }
+    }
     localStorage.removeItem("aqari_guest");
     toast.info(t("logout"));
     navigate("/");
   };
 
   return (
-    <AnimatedPage className="pt-2">
+    <AnimatedPage className="pt-2 pb-28">
       <header className="glass sticky top-0 z-40 border-b border-border-subtle backdrop-blur-xl">
         <motion.div className="flex items-center px-6 py-5">
           <h2 className="text-2xl font-extrabold text-text-main">
@@ -256,7 +271,17 @@ export function SettingsPage() {
             whileHover={{ scale: 1.01 }}
             whileTap={{ scale: 0.99 }}
             onClick={() => {
-              localStorage.clear();
+              try {
+                Object.keys(localStorage)
+                  .filter(
+                    (key) =>
+                      key.startsWith(AQARI_STORAGE_PREFIX) ||
+                      AQARI_STORAGE_KEYS.includes(key),
+                  )
+                  .forEach((key) => localStorage.removeItem(key));
+              } catch {
+                /* storage unavailable */
+              }
               toast.success(t("data_cleared"));
               navigate("/");
             }}

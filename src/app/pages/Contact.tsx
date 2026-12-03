@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import { useMemo } from "react";
 import { MessageCircle, Phone, Mail, Send, MapPin } from "lucide-react";
 import { useAppContext } from "../context/AppContext";
 import { AnimatedPage } from "../components/AnimatedPage";
@@ -34,7 +34,7 @@ export function ContactPage() {
         color: "from-purple-400 to-purple-600",
         bgGlow: "bg-purple-500/20",
       },
-    ],
+    ] as const,
     [contactInfo],
   );
 

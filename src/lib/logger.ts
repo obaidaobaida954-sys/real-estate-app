@@ -90,8 +90,6 @@ const logger = {
 
     if (error instanceof Error) {
       errorData = {
-        name: error.name,
-        message: error.message,
         ...error,
       };
       stack = error.stack;

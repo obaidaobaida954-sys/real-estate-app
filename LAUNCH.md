@@ -8,7 +8,6 @@
 |---------|--------|----------------|
 | `VITE_SUPABASE_URL` | رابط مشروع Supabase | Supabase → Project Settings → API → Project URL |
 | `VITE_SUPABASE_ANON_KEY` | المفتاح العام (anon) | نفس الصفحة → anon public key |
-| `VITE_ADMIN_EMAIL` | بريد الأدمن الوحيد المسموح | البريد الذي أنشأت به حساب Supabase Auth |
 | `VITE_GOOGLE_MAPS_API_KEY` | خرائط Google (اختياري للخريطة) | Google Cloud Console → Maps JavaScript API |
 | `VITE_DEBUG_LOGS` | `false` في الإنتاج | — |
 
@@ -20,8 +19,15 @@
 
 1. أنشئ مشروعاً على [supabase.com](https://supabase.com).
 2. من **SQL Editor** نفّذ ملفات `supabase/migrations/` بالترتيب (أو `npm run migrate:apply` إن كان Supabase CLI مضبوطاً).
-3. من **Authentication → Users** أنشئ مستخدم الأدمن بنفس بريد `VITE_ADMIN_EMAIL`.
-4. تأكد أن سياسات RLS في migrations تسمح للأدمن بالكتابة على `properties` و `notifications`.
+3. من **Authentication → Users** أنشئ مستخدم الأدمن.
+4. صلاحيات الأدمن مبنية على `profiles.is_admin`: أنشئ صفاً مقابلاً لهذا المستخدم في `public.profiles` (مرتبط بـ `auth.users.id`) مع تفعيل الصلاحية من **SQL Editor**:
+
+   ```sql
+   INSERT INTO public.profiles (id, is_admin)
+   VALUES ('<AUTH_USER_UUID>', true);
+   ```
+
+   > ملاحظة: سياسات RLS في migrations تتحكم بصلاحية **الكتابة** على `properties` و `notifications`، لكنها لا تمنح صلاحيات الأدمن بمفردها.
 5. املأ جدول `contact_info` بسطر واحد (واتساب، هاتف، بريد).
 
 ---
