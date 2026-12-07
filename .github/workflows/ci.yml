@@ -2,7 +2,7 @@ name: CI Build & Deploy
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, aqari-final-upgrade ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -41,7 +41,7 @@ jobs:
   deploy_vercel:
     needs: build
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && vars.DEPLOY_TO_VERCEL == 'true'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_TO_VERCEL == 'true'
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
