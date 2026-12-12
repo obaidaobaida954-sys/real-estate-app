@@ -179,7 +179,7 @@ function PropertyCardInner({
 
 const propsAreEqual = (prev: PropertyCardProps, next: PropertyCardProps) => {
   return (
-    prev.property.id === next.property.id &&
+    prev.property === next.property &&
     prev.isFavorite === next.isFavorite &&
     prev.formattedPrice === next.formattedPrice &&
     prev.lang === next.lang &&
