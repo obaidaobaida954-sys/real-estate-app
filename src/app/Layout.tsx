@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router";
 import { BottomNav } from "./components/BottomNav";
-import { AnimatePresence } from "motion/react";
 
 export function Layout() {
   const location = useLocation();
@@ -19,9 +18,7 @@ export function Layout() {
 
         {/* Main Content Area - Animate on route change */}
         <div className="flex-1 flex flex-col z-10 relative">
-          <AnimatePresence mode="wait">
-            <Outlet key={location.pathname} />
-          </AnimatePresence>
+          <Outlet key={location.pathname} />
         </div>
 
         <BottomNav />
