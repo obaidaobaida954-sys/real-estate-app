@@ -6,6 +6,7 @@ import {
   useMemo,
   ReactNode,
   useCallback,
+  useRef,
 } from "react";
 import { i18n, Language, Theme, type TranslationKey } from "../i18n";
 import {
@@ -32,6 +33,16 @@ interface AppNotification {
   read: boolean;
 }
 
+type PropertyQuery = {
+  search?: string;
+  type?: "all" | "sale" | "rent";
+  category?: "all" | "house" | "apartment" | "commercial" | "land";
+  minPrice?: number;
+  maxPrice?: number;
+  sortBy?: "price" | "area" | "date" | null;
+  sortDir?: "asc" | "desc";
+};
+
 interface AppContextType {
   lang: Language;
   setLang: (lang: Language) => void;
@@ -44,6 +55,7 @@ interface AppContextType {
   favorites: Set<string>;
   toggleFavorite: (id: string) => void;
   properties: Property[];
+  totalPropertiesCount: number;
   notifications: AppNotification[];
   addNotification: (title: string, message: string) => void;
   contactInfo: ContactInfo | null;
@@ -55,6 +67,7 @@ interface AppContextType {
     page?: number,
     perPage?: number,
     append?: boolean,
+    filters?: PropertyQuery,
   ) => Promise<void>;
   refreshNotifications: (opts?: { limit?: number }) => Promise<void>;
   refreshContactInfo: () => Promise<void>;
@@ -92,6 +105,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [],
   );
   const [properties, setProperties] = useState<Property[]>([]);
+  const [totalPropertiesCount, setTotalPropertiesCount] = useState(0);
+  const latestPropertiesRequest = useRef(0);
   const [notifications, setNotifications] = useLocalStorage<AppNotification[]>(
     "aqari_notifications",
     [],
@@ -173,62 +188,94 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [lang],
   );
 
-  const refreshProperties = useCallback(async (page = 1, perPage = 1000, append = false) => {
-    setLoading(true);
+  const refreshProperties = useCallback(async (
+    page = 1,
+    perPage = 1000,
+    append = false,
+    filters?: PropertyQuery,
+  ) => {
+    const requestId = ++latestPropertiesRequest.current;
+    if (append) setIsLoadingMore(true);
+    else setLoading(true);
+
     const start = (page - 1) * perPage;
     const end = start + perPage - 1;
-    let attempts = 0;
-    const maxAttempts = 2;
-    
 
-    while (attempts < maxAttempts) {
-      try {
-        const { data, error } = await supabase
-          .from("properties")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .range(start, end);
-        if (error) throw error;
-        const list = data || [];
-        setLoading(false);
-        setProperties(prev => {
-          const next = append ? [...prev, ...list] : list;
-          try {
-            localStorage.setItem(
-              "properties_cache",
-              JSON.stringify({ ts: Date.now(), data: next }),
-            );
-          } catch (e) {
-            logger.warn("cache write failed", e);
-          }
-          return next;
-        });
-        return;
-      } catch (err) {
-        attempts += 1;
-        logger.error("refreshProperties failed", err);
-        if (attempts >= maxAttempts) {
-          try {
-            const cached = localStorage.getItem("properties_cache");
-            if (cached) {
-              const parsed = JSON.parse(cached) as { data?: Property[] };
-              setProperties(isValidPropertyArray(parsed.data) ? parsed.data : []);
-              toast.error(t("properties_cache_fallback"));
-            } else {
-              setProperties([]);
-              toast.error(t("properties_load_error"));
-            }
-          } catch (e) {
-            logger.error("Failed to load properties from cache", e);
-            setProperties([]);
-            toast.error(t("properties_load_error"));
-          }
-        } else {
-          await new Promise((r) => setTimeout(r, 400 * attempts));
+    try {
+      let query = supabase
+        .from("properties")
+        .select("*", { count: "exact" });
+
+      if (filters?.type && filters.type !== "all") query = query.eq("type", filters.type);
+      if (filters?.category && filters.category !== "all") query = query.eq("category", filters.category);
+      if (typeof filters?.minPrice === "number") query = query.gte("price", filters.minPrice);
+      if (typeof filters?.maxPrice === "number") query = query.lte("price", filters.maxPrice);
+
+      const searchTerm = filters?.search?.trim();
+      if (searchTerm) {
+        const escaped = searchTerm
+          .replace(/\\/g, "\\\\")
+          .replace(/"/g, '\\"')
+          .replace(/[%_]/g, "\\$&");
+        const pattern = `"%${escaped}%"`;
+        query = query.or([
+          `title_ar.ilike.${pattern}`,
+          `title_en.ilike.${pattern}`,
+          `location_ar.ilike.${pattern}`,
+          `location_en.ilike.${pattern}`,
+          `agent_name_ar.ilike.${pattern}`,
+          `agent_name_en.ilike.${pattern}`,
+        ].join(","));
+      }
+
+      const sortColumn = filters?.sortBy === "price"
+        ? "price"
+        : filters?.sortBy === "area"
+          ? "area"
+          : "created_at";
+      query = query
+        .order(sortColumn, { ascending: filters?.sortDir === "asc" })
+        .range(start, end);
+
+      const { data, error, count } = await query;
+      if (error) throw error;
+      if (requestId !== latestPropertiesRequest.current) return;
+
+      const list = data || [];
+      setTotalPropertiesCount(typeof count === "number" ? count : start + list.length);
+      setProperties((previous) => {
+        const next = append ? [...previous, ...list] : list;
+        try {
+          localStorage.setItem("properties_cache", JSON.stringify({ ts: Date.now(), data: next }));
+        } catch (cacheError) {
+          logger.warn("cache write failed", cacheError);
         }
+        return next;
+      });
+    } catch (err) {
+      if (requestId !== latestPropertiesRequest.current) return;
+      logger.error("refreshProperties failed", err);
+      try {
+        const cached = localStorage.getItem("properties_cache");
+        if (cached && !filters) {
+          const parsed = JSON.parse(cached) as { data?: Property[] };
+          const cachedProperties = isValidPropertyArray(parsed.data) ? parsed.data : [];
+          setProperties(cachedProperties);
+          setTotalPropertiesCount(cachedProperties.length);
+          toast.error(t("properties_cache_fallback"));
+        } else {
+          toast.error(t("properties_load_error"));
+        }
+      } catch (cacheError) {
+        logger.error("Failed to load properties from cache", cacheError);
+        toast.error(t("properties_load_error"));
+      }
+    } finally {
+      if (requestId === latestPropertiesRequest.current) {
+        setLoading(false);
+        setIsLoadingMore(false);
       }
     }
-    setLoading(false);
   }, [t]);
 
   const refreshNotifications = useCallback(async (opts?: { limit?: number }) => {
@@ -323,7 +370,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const init = async () => {
       setLoading(true);
       await Promise.all([
-        refreshProperties(),
+        refreshProperties(1, 6),
         refreshNotifications(),
         refreshContactInfo(),
       ]);
@@ -385,6 +432,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         favorites,
         toggleFavorite,
         properties,
+        totalPropertiesCount,
         notifications,
         addNotification,
         contactInfo,
