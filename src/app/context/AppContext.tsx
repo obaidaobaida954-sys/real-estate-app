@@ -377,7 +377,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshContactInfo,
   ]);
 
-  const toggleFavorite = (id: string) => {
+  const toggleFavorite = useCallback((id: string) => {
     if (!user) {
       toast.error(t("login_to_save_fav"), {
         action: {
@@ -411,7 +411,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       });
     }
     setFavoriteIds(Array.from(nextFavorites));
-  };
+  }, [user, t, favoriteIds, setFavoriteIds]);
 
   const contextValue = useMemo<AppContextType>(() => ({
         lang,
