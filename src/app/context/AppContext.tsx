@@ -133,17 +133,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const setLang = (newLang: Language) => {
+  const setLang = useCallback((newLang: Language) => {
     setLangState(newLang);
-  };
+  }, [setLangState]);
 
-  const setTheme = (newTheme: Theme) => {
+  const setTheme = useCallback((newTheme: Theme) => {
     setThemeState(newTheme);
-  };
+  }, [setThemeState]);
 
-  const setCurrency = (newCurrency: Currency) => {
+  const setCurrency = useCallback((newCurrency: Currency) => {
     setCurrencyState(newCurrency);
-  };
+  }, [setCurrencyState]);
 
   const formatPrice = useCallback(
     (price: number): string => {
@@ -301,7 +301,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [setNotifications, t]);
 
-  const addNotification = (title: string, message: string) => {
+  const addNotification = useCallback((title: string, message: string) => {
     const nextNotification: AppNotification = {
       id:
         typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -313,7 +313,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       read: false,
     };
     setNotifications((prev) => [nextNotification, ...prev].slice(0, 20));
-  };
+  }, [setNotifications]);
 
   const refreshContactInfo = useCallback(async () => {
     try {
@@ -356,15 +356,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const loadMoreProperties = async (page = 1, perPage = 12) => {
+  const loadMoreProperties = useCallback(async (page = 1, perPage = 12) => {
     if (isLoadingMore) return;
-    setIsLoadingMore(true);
-    try {
-      await refreshProperties(page, perPage, true);
-    } finally {
-      setIsLoadingMore(false);
-    }
-  };
+    await refreshProperties(page, perPage, true);
+  }, [isLoadingMore, refreshProperties]);
 
   useEffect(() => {
     const init = async () => {
@@ -418,9 +413,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setFavoriteIds(Array.from(nextFavorites));
   };
 
-  return (
-    <AppContext.Provider
-      value={{
+  const contextValue = useMemo<AppContextType>(() => ({
         lang,
         setLang,
         theme,
@@ -444,7 +437,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         refreshNotifications,
         refreshContactInfo,
         loadMoreProperties,
-      }}
+  }), [
+    lang, setLang, theme, setTheme, currency, setCurrency, formatPrice, t,
+    favorites, toggleFavorite, properties, totalPropertiesCount, notifications,
+    addNotification, contactInfo, loading, isLoadingMore, user,
+    refreshProperties, refreshNotifications, refreshContactInfo, loadMoreProperties,
+  ]);
+
+  return (
+    <AppContext.Provider
+      value={contextValue}
     >
       {children}
     </AppContext.Provider>
