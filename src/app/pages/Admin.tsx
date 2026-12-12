@@ -460,6 +460,8 @@ export function AdminPage() {
   const [authLoading, setAuthLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<AdminTab>("add");
   const [properties, setProperties] = useState<Property[]>([]);
+  const [statsProperties, setStatsProperties] = useState<Array<Pick<Property, "type" | "category" | "price" | "created_at">>>([]);
+  const [statsLoading, setStatsLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -571,6 +573,36 @@ export function AdminPage() {
     }
   }, [t, page]);
 
+  const loadStats = useCallback(async () => {
+    setStatsLoading(true);
+    try {
+      const allStatsRows: Array<Pick<Property, "type" | "category" | "price" | "created_at">> = [];
+      const batchSize = 1000;
+      let offset = 0;
+
+      while (true) {
+        const { data, error } = await supabase
+          .from("properties")
+          .select("type, category, price, created_at")
+          .order("created_at", { ascending: false })
+          .range(offset, offset + batchSize - 1);
+
+        if (error) throw error;
+        const batch = data || [];
+        allStatsRows.push(...batch);
+        if (batch.length < batchSize) break;
+        offset += batchSize;
+      }
+
+      setStatsProperties(allStatsRows);
+    } catch (err) {
+      logger.error("Failed to load complete property statistics", err);
+      toast.error(t("admin_err_load_properties"));
+    } finally {
+      setStatsLoading(false);
+    }
+  }, [t]);
+
   const loadAdminNotifications = useCallback(async () => {
     setNotificationsLoading(true);
     try {
@@ -593,6 +625,12 @@ export function AdminPage() {
       loadProperties();
     }
   }, [isAuthenticated, loadProperties]);
+
+  useEffect(() => {
+    if (isAuthenticated && activeTab === "stats") {
+      loadStats();
+    }
+  }, [isAuthenticated, activeTab, loadStats]);
 
   useEffect(() => {
     if (isAuthenticated && activeTab === "notifications") {
@@ -625,7 +663,7 @@ export function AdminPage() {
       } as Record<Property["category"], number>,
     };
 
-    for (const p of properties) {
+    for (const p of statsProperties) {
       acc.total++;
       if (p.type === "sale") {
         acc.saleCount++;
@@ -648,7 +686,7 @@ export function AdminPage() {
       avgSalePrice: acc.saleCount ? Math.round(acc.saleSum / acc.saleCount) : 0,
       avgRentPrice: acc.rentCount ? Math.round(acc.rentSum / acc.rentCount) : 0,
     };
-  }, [properties]);
+  }, [statsProperties]);
 
   const populateFormFromProperty = (prop: Property): FormState => ({
     title_ar: prop.title_ar,
@@ -1220,6 +1258,11 @@ export function AdminPage() {
           )}
 
           {activeTab === "stats" && (
+            statsLoading ? (
+              <div className="flex justify-center py-20">
+                <Loader2 className="w-8 h-8 text-amber-500 animate-spin" />
+              </div>
+            ) : (
             <motion.div
               key="stats"
               initial={{ opacity: 0, y: 10 }}
@@ -1337,6 +1380,7 @@ export function AdminPage() {
                 </div>
               </div>
             </motion.div>
+            )
           )}
         </AnimatePresence>
       </div>
