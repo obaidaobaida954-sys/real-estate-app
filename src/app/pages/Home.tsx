@@ -40,6 +40,8 @@ export function HomePage() {
   const {
     t,
     properties,
+    totalPropertiesCount,
+    refreshProperties,
     loading,
     lang,
     favorites,
@@ -65,7 +67,8 @@ export function HomePage() {
     setPage,
     handleSort,
     resetAllFilters,
-  } = usePropertyFilters(properties, lang);
+    debouncedSearch,
+  } = usePropertyFilters(properties);
 
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(
     null,
@@ -74,6 +77,18 @@ export function HomePage() {
   const sortMenuRef = useRef<HTMLDivElement>(null);
 
   usePageTitle("page_home");
+
+  useEffect(() => {
+    void refreshProperties( page, 6, false, {
+      search: debouncedSearch,
+      type: typeFilter,
+      category: catFilter,
+      minPrice: priceRange[0],
+      maxPrice: priceRange[1],
+      sortBy: sortType,
+      sortDir,
+    });
+  }, [refreshProperties, page, debouncedSearch, typeFilter, catFilter, priceRange, sortType, sortDir]);
 
   useEffect(() => {
     if (!sortMenuOpen) return;
@@ -104,8 +119,8 @@ export function HomePage() {
     priceRange[0] !== 0 ||
     priceRange[1] !== DEFAULT_PRICE_MAX;
 
-  const totalPages = Math.ceil(filteredProperties.length / 6);
-  const paginatedProperties = filteredProperties.slice((page - 1) * 6, page * 6);
+  const totalPages = Math.ceil(totalPropertiesCount / 6);
+  const paginatedProperties = filteredProperties;
 
   const getDynamicTitle = () => {
     if (catFilter === "all") {
