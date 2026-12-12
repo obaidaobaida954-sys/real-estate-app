@@ -177,14 +177,6 @@ function PropertyCardInner({
   );
 }
 
-const propsAreEqual = (prev: PropertyCardProps, next: PropertyCardProps) => {
-  return (
-    prev.property.id === next.property.id &&
-    prev.isFavorite === next.isFavorite &&
-    prev.formattedPrice === next.formattedPrice &&
-    prev.lang === next.lang &&
-    prev.showContactButton === next.showContactButton
-  );
-};
-
-export const PropertyCard = React.memo(PropertyCardInner, propsAreEqual);
+// Use React's default shallow comparison so updated handlers and labels
+// are never skipped by a custom comparator.
+export const PropertyCard = React.memo(PropertyCardInner);
