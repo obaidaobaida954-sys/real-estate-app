@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Property } from "@/lib/supabase";
-import { Language } from "../i18n";
 
 export type PropertyType = "all" | "sale" | "rent";
 export type CategoryId = "all" | "house" | "apartment" | "commercial" | "land";
@@ -9,8 +8,9 @@ export type SortDir = "asc" | "desc";
 
 const DEFAULT_PRICE_MAX = 10000000;
 
-export function usePropertyFilters(properties: Property[], lang: Language) {
+export function usePropertyFilters(properties: Property[]) {
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<PropertyType>("all");
   const [catFilter, setCatFilter] = useState<CategoryId>("all");
   const [priceRange, setPriceRange] = useState<[number, number]>([
@@ -23,47 +23,15 @@ export function usePropertyFilters(properties: Property[], lang: Language) {
   const [page, setPage] = useState(1);
 
   useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [search]);
+
+  useEffect(() => {
     setPage(1);
-  }, [search, typeFilter, catFilter, priceRange, sortType, sortDir]);
-
-  const filteredProperties = useMemo(() => {
-    const searchTerm = search.trim().toLowerCase();
-
-    const list = properties.filter((p) => {
-      const title = lang === "ar" ? p.title_ar : p.title_en;
-      const location = lang === "ar" ? p.location_ar : p.location_en;
-      const agentName = lang === "ar" ? p.agent_name_ar : p.agent_name_en;
-      const matchSearch =
-        searchTerm === "" ||
-        title.toLowerCase().includes(searchTerm) ||
-        location.toLowerCase().includes(searchTerm) ||
-        agentName.toLowerCase().includes(searchTerm);
-      const matchType = typeFilter === "all" || p.type === typeFilter;
-      const matchCat = catFilter === "all" || p.category === catFilter;
-      const matchPrice = p.price >= priceRange[0] && p.price <= priceRange[1];
-      return matchSearch && matchType && matchCat && matchPrice;
-    });
-
-    if (sortType) {
-      list.sort((a, b) => {
-        let valA = 0;
-        let valB = 0;
-        if (sortType === "price") {
-          valA = a.price;
-          valB = b.price;
-        } else if (sortType === "area") {
-          valA = a.area;
-          valB = b.area;
-        } else if (sortType === "date") {
-          valA = new Date(a.created_at).getTime();
-          valB = new Date(b.created_at).getTime();
-        }
-        return sortDir === "asc" ? valA - valB : valB - valA;
-      });
-    }
-
-    return list;
-  }, [properties, search, typeFilter, catFilter, priceRange, sortType, sortDir, lang]);
+  }, [debouncedSearch, typeFilter, catFilter, priceRange, sortType, sortDir]);
 
   const handleSort = (type: SortType) => {
     if (sortType === type) {
@@ -77,6 +45,7 @@ export function usePropertyFilters(properties: Property[], lang: Language) {
 
   const resetAllFilters = () => {
     setSearch("");
+    setDebouncedSearch("");
     setTypeFilter("all");
     setCatFilter("all");
     setPriceRange([0, DEFAULT_PRICE_MAX]);
@@ -85,6 +54,7 @@ export function usePropertyFilters(properties: Property[], lang: Language) {
   return {
     search,
     setSearch,
+    debouncedSearch,
     typeFilter,
     setTypeFilter,
     catFilter,
@@ -95,7 +65,7 @@ export function usePropertyFilters(properties: Property[], lang: Language) {
     setSortMenuOpen,
     sortType,
     sortDir,
-    filteredProperties,
+    filteredProperties: properties,
     page,
     setPage,
     handleSort,
