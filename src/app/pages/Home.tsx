@@ -389,7 +389,7 @@ export function HomePage() {
               ))
           ) : filteredProperties.length > 0 ? (
             <>
-              {paginatedProperties.map((p, index) => (
+              {paginatedProperties.map((p) => (
                 <div key={p.id} className="h-full">
                   <PropertyCard
                     property={p}
