@@ -9,7 +9,9 @@ on:
 
 jobs:
   e2e:
-    runs-on: ubuntu-latest
+    # Pin to Ubuntu 24.04: Playwright's --with-deps currently requests
+    # libasound2, which is not installable by that name on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
