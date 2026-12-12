@@ -190,7 +190,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refreshProperties = useCallback(async (
     page = 1,
-    perPage = 1000,
+    perPage = 6,
     append = false,
     filters?: PropertyQuery,
   ) => {
