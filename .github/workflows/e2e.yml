@@ -29,6 +29,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # pnpm may skip esbuild's postinstall binary setup in CI; rebuild it explicitly.
+      - name: Build esbuild binary
+        run: pnpm rebuild esbuild
+
       - name: Install Playwright browser
         run: pnpm exec playwright install chromium
 
