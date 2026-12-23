@@ -1,14 +1,29 @@
-export function getOptimizedImageUrl(url: string | undefined | null, width = 800) {
+export function getOptimizedImageUrl(
+  url: string | undefined | null,
+  width = 800,
+): string {
   if (!url || typeof url !== "string") return url || "";
+
   try {
-    const u = new URL(url);
-    // Common CDNs accept `w` or `width` query param — add `w` if not present
-    if (!u.searchParams.has("w") && !u.searchParams.has("width")) {
-      u.searchParams.set("w", String(width));
+    const imageUrl = new URL(url);
+    const safeWidth = Math.max(1, Math.min(2400, Math.round(width)));
+
+    // Only add resize parameters to providers whose image URLs support them.
+    // Leave signed storage URLs and unknown hosts completely unchanged.
+    if (imageUrl.hostname === "images.unsplash.com") {
+      imageUrl.searchParams.set("w", String(safeWidth));
+      imageUrl.searchParams.set("auto", "format");
+      imageUrl.searchParams.set("fit", "max");
+      imageUrl.searchParams.set("q", "80");
+    } else if (imageUrl.hostname === "images.pexels.com") {
+      imageUrl.searchParams.set("w", String(safeWidth));
+      imageUrl.searchParams.set("auto", "compress");
+      imageUrl.searchParams.set("cs", "tinysrgb");
     }
-    return u.toString();
+
+    return imageUrl.toString();
   } catch {
-    // if not a full URL, just return original
+    // Relative paths and non-URL values must remain untouched.
     return url;
   }
 }

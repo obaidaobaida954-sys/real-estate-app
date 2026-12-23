@@ -1,31 +1,57 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronRight, HeartCrack } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useAppContext } from "../context/AppContext";
 import { PropertyCard } from "../components/PropertyCard";
 import { PropertyModal } from "../components/PropertyModal";
 import { AnimatedPage } from "../components/AnimatedPage";
-import { Property } from "@/lib/supabase";
+import { Property, supabase } from "@/lib/supabase";
 import { motion, AnimatePresence } from "motion/react";
 
 export function SavedPage() {
   const {
     t,
-    properties,
     favorites,
     lang,
     isLoggedIn,
     toggleFavorite,
     formatPrice,
-    loading,
   } = useAppContext();
 
   const navigate = useNavigate();
 
   const [selectedProperty, setSelectedProperty] =
     useState<Property | null>(null);
+  const [savedProperties, setSavedProperties] = useState<Property[]>([]);
+  const [savedLoading, setSavedLoading] = useState(false);
 
-  const savedProperties = properties.filter((p) => favorites.has(p.id));
+  useEffect(() => {
+    let cancelled = false;
+    const loadSavedProperties = async () => {
+      if (!isLoggedIn || favorites.size === 0) {
+        setSavedProperties([]);
+        setSavedLoading(false);
+        return;
+      }
+      setSavedLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from("properties")
+          .select("*")
+          .in("id", Array.from(favorites))
+          .order("created_at", { ascending: false });
+        if (error) throw error;
+        if (!cancelled) setSavedProperties(data || []);
+      } catch (error) {
+        console.error("Failed to load saved properties", error);
+        if (!cancelled) setSavedProperties([]);
+      } finally {
+        if (!cancelled) setSavedLoading(false);
+      }
+    };
+    void loadSavedProperties();
+    return () => { cancelled = true; };
+  }, [favorites, isLoggedIn]);
 
   return (
     <AnimatedPage className="pt-2 pb-28">
@@ -48,7 +74,7 @@ export function SavedPage() {
       </header>
 
       <main className="flex-1 px-5 pt-6 overflow-y-auto w-full">
-        {!loading && isLoggedIn === false && (
+        {isLoggedIn === false && (
           <div className="flex flex-col items-center justify-center py-32 text-center">
             <p className="text-text-main text-lg font-bold mb-4">
               {t("must_login_to_view_saved")}
@@ -64,7 +90,7 @@ export function SavedPage() {
           </div>
         )}
 
-        {!loading && isLoggedIn !== false && (
+        {isLoggedIn !== false && !savedLoading && (
           <AnimatePresence mode="popLayout">
             {savedProperties.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

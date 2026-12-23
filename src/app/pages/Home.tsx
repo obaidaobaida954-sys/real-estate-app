@@ -40,6 +40,8 @@ export function HomePage() {
   const {
     t,
     properties,
+    totalPropertiesCount,
+    refreshProperties,
     loading,
     lang,
     favorites,
@@ -65,7 +67,8 @@ export function HomePage() {
     setPage,
     handleSort,
     resetAllFilters,
-  } = usePropertyFilters(properties, lang);
+    debouncedSearch,
+  } = usePropertyFilters(properties);
 
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(
     null,
@@ -74,6 +77,18 @@ export function HomePage() {
   const sortMenuRef = useRef<HTMLDivElement>(null);
 
   usePageTitle("page_home");
+
+  useEffect(() => {
+    void refreshProperties( page, 6, false, {
+      search: debouncedSearch,
+      type: typeFilter,
+      category: catFilter,
+      minPrice: priceRange[0],
+      maxPrice: priceRange[1],
+      sortBy: sortType,
+      sortDir,
+    });
+  }, [refreshProperties, page, debouncedSearch, typeFilter, catFilter, priceRange, sortType, sortDir]);
 
   useEffect(() => {
     if (!sortMenuOpen) return;
@@ -104,8 +119,8 @@ export function HomePage() {
     priceRange[0] !== 0 ||
     priceRange[1] !== DEFAULT_PRICE_MAX;
 
-  const totalPages = Math.ceil(filteredProperties.length / 6);
-  const paginatedProperties = filteredProperties.slice((page - 1) * 6, page * 6);
+  const totalPages = Math.ceil(totalPropertiesCount / 6);
+  const paginatedProperties = filteredProperties;
 
   const getDynamicTitle = () => {
     if (catFilter === "all") {
@@ -373,17 +388,9 @@ export function HomePage() {
                 <SkeletonCard key={i} />
               ))
           ) : filteredProperties.length > 0 ? (
-            <AnimatePresence mode="popLayout">
-              {paginatedProperties.map((p, index) => (
-                <motion.div
-                  key={p.id}
-                  layout
-                  initial={{ opacity: 0, y: 20, scale: 0.95 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.4, delay: index * 0.05 }}
-                  className="h-full"
-                >
+            <>
+              {paginatedProperties.map((p) => (
+                <div key={p.id} className="h-full">
                   <PropertyCard
                     property={p}
                     onClick={() => setSelectedProperty(p)}
@@ -405,9 +412,9 @@ export function HomePage() {
                       fav_remove: t("fav_remove"),
                     }}
                   />
-                </motion.div>
+                </div>
               ))}
-            </AnimatePresence>
+            </>
           ) : (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -437,7 +444,7 @@ export function HomePage() {
             <button
               onClick={() => {
                 setPage(Math.max(1, page - 1));
-                window.scrollTo({ top: 0, behavior: "smooth" });
+                window.scrollTo({ top: 0, behavior: "auto" });
               }}
               disabled={page === 1}
               className="px-6 py-3 rounded-xl bg-surface-1 border border-border-subtle text-text-main font-semibold transition-all hover:bg-surface-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm flex items-center gap-2"

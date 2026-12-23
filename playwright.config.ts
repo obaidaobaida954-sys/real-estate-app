@@ -20,7 +20,7 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: {
-    command: 'npm run dev',
+    command: 'pnpm dev -- --host 127.0.0.1 --port 5175 --strictPort',
     port: 5175,
     reuseExistingServer: false,
     env: {

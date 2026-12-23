@@ -1,7 +1,6 @@
 import { NavLink } from "react-router";
 import { House, Heart, MessageCircle, Settings } from "lucide-react";
 import { useAppContext } from "../context/AppContext";
-import { motion } from "motion/react";
 
 export function BottomNav() {
   const { t } = useAppContext();
@@ -33,11 +32,7 @@ export function BottomNav() {
               <>
                 {/* Active Indicator Background */}
                 {isActive && (
-                  <motion.div
-                    layoutId="bottom-nav-indicator"
-                    className="absolute inset-0 bg-surface-2 rounded-full border border-border-subtle/50"
-                    transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-                  />
+                  <div className="absolute inset-0 bg-surface-2 rounded-full border border-border-subtle/50 transition-colors duration-150" />
                 )}
 
                 <div
