@@ -43,5 +43,4 @@ jobs:
           BASE_URL: http://localhost:5175
           VITE_SUPABASE_URL: https://example.supabase.co
           VITE_SUPABASE_ANON_KEY: ci-placeholder-anon-key
-          DEBUG: pw:webserver
         run: pnpm exec playwright test e2e/basic.spec.ts --reporter=list
